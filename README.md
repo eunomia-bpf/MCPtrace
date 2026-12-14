@@ -85,9 +85,34 @@ bpftrace-mcp-server
 cargo run --release
 ```
 
+`bpftrace-mcp-server --version` and `bpftrace-mcp-server --help` print the version and usage. With no arguments the binary speaks MCP over stdio, so it is normally started by an MCP client rather than by hand.
+
 ### Manual Configuration
 
 For manual setup instructions for Claude Desktop or Claude Code, see [setup/SETUP.md](./setup/SETUP.md).
+
+Any MCP client that supports stdio servers can use the same entry. In the common `mcpServers` JSON format:
+
+```json
+{
+  "mcpServers": {
+    "bpftrace": {
+      "command": "bpftrace-mcp-server",
+      "env": { "BPFTRACE_PASSWD": "your_sudo_password" }
+    }
+  }
+}
+```
+
+For Codex CLI, add to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.bpftrace]
+command = "bpftrace-mcp-server"
+env = { BPFTRACE_PASSWD = "your_sudo_password" }
+```
+
+Use the full path to the binary if it is not on the client's `PATH`.
 
 ## Usage Examples
 

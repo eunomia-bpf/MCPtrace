@@ -480,7 +480,10 @@ impl ServerHandler for BpftraceServer {
         ServerInfo {
             protocol_version: ProtocolVersion::V_2024_11_05,
             capabilities: ServerCapabilities::builder().enable_tools().build(),
-            server_info: Implementation::from_build_env(),
+            server_info: Implementation {
+                name: env!("CARGO_PKG_NAME").to_owned(),
+                version: env!("CARGO_PKG_VERSION").to_owned(),
+            },
             instructions: Some("MCP server for bpftrace - provides Linux kernel tracing capabilities".to_string()),
         }
     }
@@ -512,8 +515,55 @@ fn verify_password(password: &str) -> Result<()> {
     Ok(())
 }
 
+const USAGE: &str = "\
+bpftrace MCP server: gives MCP clients access to bpftrace kernel tracing.
+
+Usage: bpftrace-mcp-server [--help | --version]
+
+With no arguments the server speaks MCP over stdio; configure it as a stdio
+server in your MCP client instead of running it by hand.
+
+Environment:
+  BPFTRACE_PASSWD  sudo password used to run bpftrace (required)
+  RUST_LOG         enable logging to stderr, e.g. RUST_LOG=info
+";
+
+/// What the command line asks for, before the MCP server starts.
+#[derive(Debug, PartialEq)]
+enum CliAction {
+    Serve,
+    Help,
+    Version,
+    Unknown(String),
+}
+
+fn parse_cli<I: IntoIterator<Item = String>>(args: I) -> CliAction {
+    match args.into_iter().next().as_deref() {
+        None => CliAction::Serve,
+        Some("-h") | Some("--help") => CliAction::Help,
+        Some("-V") | Some("--version") => CliAction::Version,
+        Some(other) => CliAction::Unknown(other.to_string()),
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
+    match parse_cli(std::env::args().skip(1)) {
+        CliAction::Serve => {}
+        CliAction::Help => {
+            print!("{USAGE}");
+            return Ok(());
+        }
+        CliAction::Version => {
+            println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        CliAction::Unknown(arg) => {
+            eprint!("unknown argument: {arg}\n\n{USAGE}");
+            std::process::exit(2);
+        }
+    }
+
     // Load .env file
     dotenv::dotenv().ok();
     
@@ -550,4 +600,27 @@ async fn main() -> Result<()> {
     service.waiting().await?;
     
     Ok(())
+}
+
+#[cfg(test)]
+mod cli_tests {
+    use super::{parse_cli, CliAction};
+
+    fn parse(args: &[&str]) -> CliAction {
+        parse_cli(args.iter().map(|a| a.to_string()))
+    }
+
+    #[test]
+    fn no_arguments_serves_mcp() {
+        assert_eq!(parse(&[]), CliAction::Serve);
+    }
+
+    #[test]
+    fn help_and_version_flags() {
+        assert_eq!(parse(&["--help"]), CliAction::Help);
+        assert_eq!(parse(&["-h"]), CliAction::Help);
+        assert_eq!(parse(&["--version"]), CliAction::Version);
+        assert_eq!(parse(&["-V"]), CliAction::Version);
+        assert_eq!(parse(&["--serve"]), CliAction::Unknown("--serve".into()));
+    }
 }
