@@ -52,7 +52,7 @@ This will install the `bpftrace-mcp-server` binary to your Cargo bin directory (
 Alternatively, you can build from source:
 
 ```bash
-git clone https://github.com/yunwei37/MCPtrace
+git clone https://github.com/eunomia-bpf/MCPtrace
 cd MCPtrace
 cargo build --release
 ```
